@@ -1,0 +1,12 @@
+{
+  "name": "casa-inteligente-node-red",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dependências do Node-RED do projeto Casa Inteligente (versões fixadas = versões testadas)",
+  "dependencies": {
+    "node-red": "4.1.18",
+    "node-red-dashboard": "3.6.6",
+    "node-red-contrib-telegrambot": "19.0.5"
+  },
+  "engines": { "node": ">=18" }
+}

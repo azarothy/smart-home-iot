@@ -1,0 +1,801 @@
+[
+  {
+    "id": "tab_casa",
+    "type": "tab",
+    "label": "Casa Inteligente",
+    "disabled": false,
+    "info": "Fluxo do projeto Casa Inteligente: MQTT -> validação -> regras de alerta -> dashboard e Telegram.\nConfiguração por variáveis de ambiente (veja .env.example e docs/configuracao.md)."
+  },
+  {
+    "id": "cfg_mqtt",
+    "type": "mqtt-broker",
+    "name": "Broker MQTT",
+    "broker": "${MQTT_HOST}",
+    "port": "${MQTT_PORT}",
+    "clientid": "",
+    "autoConnect": true,
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "30",
+    "cleansession": true,
+    "autoUnsubscribe": true,
+    "birthTopic": "",
+    "birthQos": "0",
+    "birthPayload": "",
+    "birthMsg": {},
+    "closeTopic": "",
+    "closeQos": "0",
+    "closePayload": "",
+    "closeMsg": {},
+    "willTopic": "",
+    "willQos": "0",
+    "willPayload": "",
+    "willMsg": {},
+    "userProps": "",
+    "sessionExpiry": "",
+    "credentials": {
+      "user": "${MQTT_USER}",
+      "password": "${MQTT_PASSWORD}"
+    }
+  },
+  {
+    "id": "cfg_telegram",
+    "type": "telegram bot",
+    "botname": "Bot Casa Inteligente",
+    "usernames": "",
+    "chatids": "",
+    "baseapiurl": "",
+    "testenvironment": false,
+    "updatemode": "none",
+    "addressfamily": "",
+    "pollinterval": "300",
+    "usesocks": false,
+    "sockshost": "",
+    "socksprotocol": "socks5",
+    "socksport": "6667",
+    "socksusername": "anonymous",
+    "sockspassword": "",
+    "bothost": "",
+    "botpath": "",
+    "localbotport": "8443",
+    "publicbotport": "8443",
+    "privatekey": "",
+    "certificate": "",
+    "useselfsignedcertificate": false,
+    "sslterminated": false,
+    "verboselogging": false,
+    "credentials": {
+      "token": "${TELEGRAM_BOT_TOKEN}"
+    }
+  },
+  {
+    "id": "ui_tab_casa",
+    "type": "ui_tab",
+    "name": "Casa",
+    "icon": "dashboard",
+    "disabled": false,
+    "hidden": false
+  },
+  {
+    "id": "ui_grp_painel",
+    "type": "ui_group",
+    "name": "Painel",
+    "tab": "ui_tab_casa",
+    "order": 1,
+    "disp": true,
+    "width": "6",
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "ui_grp_planta",
+    "type": "ui_group",
+    "name": "Planta",
+    "tab": "ui_tab_casa",
+    "order": 2,
+    "disp": true,
+    "width": "6",
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "ui_grp_med",
+    "type": "ui_group",
+    "name": "Medidores",
+    "tab": "ui_tab_casa",
+    "order": 3,
+    "disp": true,
+    "width": "6",
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "ui_grp_hist",
+    "type": "ui_group",
+    "name": "Histórico",
+    "tab": "ui_tab_casa",
+    "order": 4,
+    "disp": true,
+    "width": "6",
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "cm_1",
+    "type": "comment",
+    "z": "tab_casa",
+    "name": "1) Entrada MQTT — assinatura dinâmica a partir de MQTT_TOPIC_BASE",
+    "info": "O 'mqtt in' não expande variáveis de ambiente no campo tópico; por isso a assinatura é feita por mensagem.",
+    "x": 300,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "inj_assinar",
+    "type": "inject",
+    "z": "tab_casa",
+    "name": "Assinar ao iniciar",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "2",
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 130,
+    "y": 100,
+    "wires": [
+      [
+        "fn_assinaturas"
+      ]
+    ]
+  },
+  {
+    "id": "fn_assinaturas",
+    "type": "function",
+    "z": "tab_casa",
+    "name": "Montar assinaturas",
+    "func": "const PADRAO = \"casa-inteligente-TROQUE-ESTE-PREFIXO\";\nlet base = env.get(\"MQTT_TOPIC_BASE\");\nif (!base) {\n  base = PADRAO;\n  node.warn(\"MQTT_TOPIC_BASE não definido: usando o prefixo padrão. Defina um valor próprio no .env (veja docs/seguranca.md).\");\n} else if (base === PADRAO) {\n  node.warn(\"MQTT_TOPIC_BASE está com o valor padrão: em broker público seus dados ficam visíveis a todos.\");\n}\nreturn [\n  { action: \"subscribe\", topic: base + \"/+/+/telemetry\", qos: 0, rh: 0, rap: true },\n  { action: \"subscribe\", topic: base + \"/+/+/status\",    qos: 1, rh: 0, rap: true }\n];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 330,
+    "y": 100,
+    "wires": [
+      [
+        "mqtt_tel"
+      ],
+      [
+        "mqtt_status"
+      ]
+    ]
+  },
+  {
+    "id": "mqtt_tel",
+    "type": "mqtt in",
+    "z": "tab_casa",
+    "name": "Telemetria",
+    "topic": "",
+    "qos": "0",
+    "datatype": "auto-detect",
+    "broker": "cfg_mqtt",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 1,
+    "x": 130,
+    "y": 160,
+    "wires": [
+      [
+        "fn_norm_tel",
+        "dbg_bruto"
+      ]
+    ]
+  },
+  {
+    "id": "mqtt_status",
+    "type": "mqtt in",
+    "z": "tab_casa",
+    "name": "Status (LWT)",
+    "topic": "",
+    "qos": "0",
+    "datatype": "auto-detect",
+    "broker": "cfg_mqtt",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 1,
+    "x": 130,
+    "y": 220,
+    "wires": [
+      [
+        "fn_norm_status"
+      ]
+    ]
+  },
+  {
+    "id": "dbg_bruto",
+    "type": "debug",
+    "z": "tab_casa",
+    "name": "Payload bruto (desligado)",
+    "active": false,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 400,
+    "y": 160,
+    "wires": []
+  },
+  {
+    "id": "cm_2",
+    "type": "comment",
+    "z": "tab_casa",
+    "name": "2) Validação e normalização (topico -> room/device; faixas dos campos)",
+    "info": "",
+    "x": 340,
+    "y": 280,
+    "wires": []
+  },
+  {
+    "id": "fn_norm_tel",
+    "type": "function",
+    "z": "tab_casa",
+    "name": "Normalizar telemetria",
+    "func": "const partes = String(msg.topic || \"\").split(\"/\");\nconst n = partes.length;\nconst invalido = (motivo) => {\n  node.warn(\"Telemetria descartada (\" + motivo + \") em '\" + msg.topic + \"'\");\n  const device = n >= 4 ? partes[n - 2] : (env.get(\"DASHBOARD_DEVICE_ID\") || undefined);\n  return [null, { payload: { tipo: \"evento\", device, ts: Date.now(), nivel: \"atencao\",\n                             texto: \"Mensagem descartada: \" + motivo } }];\n};\nif (n < 4 || partes[n - 1] !== \"telemetry\") return invalido(\"tópico inesperado\");\nconst device = partes[n - 2], room = partes[n - 3];\n\nlet d = msg.payload;\nif (Buffer.isBuffer(d)) d = d.toString(\"utf8\");\nif (typeof d === \"string\") { try { d = JSON.parse(d); } catch (e) { return invalido(\"JSON inválido\"); } }\nif (d === null || typeof d !== \"object\" || Array.isArray(d)) return invalido(\"payload não é um objeto JSON\");\nif (d.v !== undefined && d.v !== 1) node.warn(\"Esquema de telemetria v=\" + d.v + \" desconhecido (esperado 1); tentando interpretar assim mesmo.\");\n\nconst erros = [];\nconst faixa = (nome, v, min, max, inteiro) => {\n  if (v === null || v === undefined) return null;                 // null = sensor sem leitura\n  if (typeof v !== \"number\" || !isFinite(v) || v < min || v > max || (inteiro && !Number.isInteger(v))) {\n    erros.push(nome + \" inválido\"); return null;\n  }\n  return v;\n};\nconst temp = faixa(\"temp\", d.temp, -40, 80, false);\nconst umid = faixa(\"umid\", d.umid, 0, 100, false);\nconst luz = faixa(\"luz\", d.luz, 0, 100, false);\nconst presenca = faixa(\"presenca\", d.presenca, 0, 1, true);\nconst porta = faixa(\"porta\", d.porta, 0, 1, true);\nconst rssi = (typeof d.rssi === \"number\" && isFinite(d.rssi)) ? d.rssi : null;\nconst uptime = (typeof d.uptime === \"number\" && isFinite(d.uptime)) ? d.uptime : null;\nif (erros.length) node.warn(\"Campos inválidos em \" + device + \": \" + erros.join(\", \"));\n\nconst agora = Date.now();\nconst disp = flow.get(\"dispositivos\") || {};\nconst x = disp[device] || {};\nx.room = room; x.vistoEm = agora; x.criadoEm = x.criadoEm || agora; x.statusMqtt = \"online\";   // telemetria prova que o dispositivo está vivo\ndisp[device] = x;\nflow.set(\"dispositivos\", disp);\n\nreturn [{ payload: { tipo: \"telemetria\", device, room, ts: agora, temp, umid, luz, presenca, porta, rssi, uptime,\n                     dhtOk: temp !== null && umid !== null, erros } }, null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 340,
+    "wires": [
+      [
+        "fn_conexao",
+        "fn_regras",
+        "fn_estado",
+        "fn_filtro"
+      ],
+      [
+        "fn_estado",
+        "dbg_invalido"
+      ]
+    ]
+  },
+  {
+    "id": "dbg_invalido",
+    "type": "debug",
+    "z": "tab_casa",
+    "name": "Descartadas",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": true,
+    "complete": "payload.texto",
+    "targetType": "msg",
+    "statusVal": "payload.texto",
+    "statusType": "msg",
+    "x": 620,
+    "y": 380,
+    "wires": []
+  },
+  {
+    "id": "fn_norm_status",
+    "type": "function",
+    "z": "tab_casa",
+    "name": "Normalizar status",
+    "func": "const partes = String(msg.topic || \"\").split(\"/\");\nconst n = partes.length;\nif (n < 4 || partes[n - 1] !== \"status\") { node.warn(\"Status com tópico inesperado: \" + msg.topic); return null; }\nconst device = partes[n - 2], room = partes[n - 3];\nconst estado = String(msg.payload).trim().toLowerCase();\nif (estado !== \"online\" && estado !== \"offline\") { node.warn(\"Status desconhecido '\" + estado + \"' em \" + msg.topic); return null; }\nconst disp = flow.get(\"dispositivos\") || {};\nconst x = disp[device] || {};\nx.room = room; x.statusMqtt = estado; x.criadoEm = x.criadoEm || Date.now();\ndisp[device] = x;\nflow.set(\"dispositivos\", disp);\nreturn { payload: { tipo: \"status\", device, room, statusMqtt: estado } };",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 240,
+    "wires": [
+      [
+        "fn_conexao"
+      ]
+    ]
+  },
+  {
+    "id": "cm_3",
+    "type": "comment",
+    "z": "tab_casa",
+    "name": "3) Conexão do ESP32 (LWT + tempo sem telemetria; variável OFFLINE_TIMEOUT_S)",
+    "info": "",
+    "x": 340,
+    "y": 440,
+    "wires": []
+  },
+  {
+    "id": "inj_tick",
+    "type": "inject",
+    "z": "tab_casa",
+    "name": "Verificar a cada 2 s",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "2",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "3",
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 140,
+    "y": 480,
+    "wires": [
+      [
+        "fn_conexao"
+      ]
+    ]
+  },
+  {
+    "id": "fn_conexao",
+    "type": "function",
+    "z": "tab_casa",
+    "name": "Avaliar conexão",
+    "func": "const num = (k, d) => { const r = env.get(k); const v = Number(r);\n  return (r === undefined || r === null || r === \"\" || !isFinite(v)) ? d : v; };\nconst TIMEOUT_MS = num(\"OFFLINE_TIMEOUT_S\", 15) * 1000;\nconst disp = flow.get(\"dispositivos\") || {};\nconst agora = Date.now();\nconst saidas = [];\nfor (const id of Object.keys(disp)) {\n  const x = disp[id];\n  // carência: conta a partir do último dado ou, se ainda não houve telemetria, do primeiro contato (status)\n  const ref = x.vistoEm || x.criadoEm || 0;\n  const recente = ref > 0 && (agora - ref) <= TIMEOUT_MS;\n  const online = recente && x.statusMqtt !== \"offline\";\n  if (x.online !== online) {\n    const primeira = (x.online === undefined);\n    x.online = online;\n    const motivo = online ? \"recebendo telemetria\"\n      : (x.statusMqtt === \"offline\" ? \"broker informou desconexão (LWT)\"\n                                    : \"sem telemetria há mais de \" + (TIMEOUT_MS / 1000) + \" s\");\n    saidas.push({ payload: { tipo: \"conexao\", device: id, room: x.room, online, vistoEm: x.vistoEm || null,\n                             motivo, primeira, ts: agora } });\n  }\n}\nflow.set(\"dispositivos\", disp);\nreturn saidas.length ? [saidas] : null;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 480,
+    "wires": [
+      [
+        "fn_estado",
+        "fn_regras"
+      ]
+    ]
+  },
+  {
+    "id": "cm_4",
+    "type": "comment",
+    "z": "tab_casa",
+    "name": "4) Regras de alerta (por estado, com histerese e lembrete) — limites por variáveis ALERT_*",
+    "info": "",
+    "x": 360,
+    "y": 540,
+    "wires": []
+  },
+  {
+    "id": "fn_regras",
+    "type": "function",
+    "z": "tab_casa",
+    "name": "Regras de alerta",
+    "func": "const num = (k, d) => { const r = env.get(k); const v = Number(r);\n  return (r === undefined || r === null || r === \"\" || !isFinite(v)) ? d : v; };\nconst cfg = {\n  tempMax:        num(\"ALERT_TEMP_MAX\", 30),            // °C\n  tempHist:       num(\"ALERT_TEMP_HYSTERESIS\", 1),      // °C abaixo do limite para normalizar\n  tempSalto:      num(\"ALERT_TEMP_JUMP\", 5),            // °C entre leituras consecutivas\n  portaSemPresS:  num(\"ALERT_DOOR_NO_PRESENCE_S\", 10),  // porta aberta e sem presença\n  portaAbertaS:   num(\"ALERT_DOOR_OPEN_S\", 120),        // porta aberta por muito tempo\n  falhasDht:      num(\"ALERT_DHT_FAIL_MSGS\", 3),        // mensagens seguidas sem leitura\n  repetirMin:     num(\"ALERT_REPEAT_MIN\", 10)           // lembrete enquanto persistir\n};\nconst P = msg.payload;\nconst id = P.device;\nif (!id) return null;\nconst agora = Date.now();\nconst todos = flow.get(\"regras\") || {};\nconst s = todos[id] || { cond: {}, sp: null, po: null, falhasDht: 0, ultimaTemp: null, salto: 0 };\nconst eventos = [];            // {nivel, texto, tg}\nconst novas = Object.assign({}, s.cond);   // condições vigentes após esta mensagem\nconst dur = (ms) => ms >= 60000 ? Math.round(ms / 60000) + \" min\" : Math.round(ms / 1000) + \" s\";\n\nif (P.tipo === \"telemetria\") {\n  // 1) temperatura alta (com histerese; temp nula não encerra o alerta)\n  if (P.temp !== null) {\n    const limite = s.cond.temp_alta ? cfg.tempMax - cfg.tempHist : cfg.tempMax;\n    if (P.temp > limite) {\n      novas.temp_alta = s.cond.temp_alta ||\n        { nivel: \"alerta\", texto: \"Temperatura alta: \" + P.temp.toFixed(1) + \" °C (limite \" + cfg.tempMax + \" °C)\",\n          resolvido: \"Temperatura voltou ao normal (\" + P.temp.toFixed(1) + \" °C)\" };\n    } else { delete novas.temp_alta; }\n    // 5) variação brusca (evento pontual, no máximo 1 a cada 5 min)\n    if (s.ultimaTemp !== null && Math.abs(P.temp - s.ultimaTemp) > cfg.tempSalto && (agora - s.salto) > 300000) {\n      s.salto = agora;\n      eventos.push({ nivel: \"atencao\", tg: true,\n        texto: \"Variação brusca de temperatura: \" + s.ultimaTemp.toFixed(1) + \" → \" + P.temp.toFixed(1) + \" °C\" });\n    }\n    s.ultimaTemp = P.temp;\n  }\n  // 2) porta aberta e ninguém na sala (regra original), com atraso para evitar falso positivo do PIR\n  if (P.porta === 1 && P.presenca === 0) { s.sp = s.sp || agora; } else { s.sp = null; }\n  if (s.sp && (agora - s.sp) >= cfg.portaSemPresS * 1000) {\n    novas.porta_sem_presenca = s.cond.porta_sem_presenca ||\n      { nivel: \"alerta\", texto: \"Porta aberta e ninguém na sala\", resolvido: \"Porta fechada ou presença detectada\" };\n  } else { delete novas.porta_sem_presenca; }\n  // 3) porta aberta por muito tempo\n  if (P.porta === 1) { s.po = s.po || agora; } else { s.po = null; }\n  if (s.po && (agora - s.po) >= cfg.portaAbertaS * 1000) {\n    novas.porta_aberta_longa = s.cond.porta_aberta_longa ||\n      { nivel: \"atencao\", texto: \"Porta aberta há mais de \" + dur(cfg.portaAbertaS * 1000), resolvido: \"Porta fechada\" };\n  } else { delete novas.porta_aberta_longa; }\n  // 4) sensor DHT22 sem leitura válida\n  s.falhasDht = P.dhtOk ? 0 : s.falhasDht + 1;\n  if (s.falhasDht >= cfg.falhasDht) {\n    novas.sensor_dht = s.cond.sensor_dht ||\n      { nivel: \"atencao\", texto: \"Sensor DHT22 sem leitura válida\", resolvido: \"Sensor DHT22 voltou a responder\" };\n  } else { delete novas.sensor_dht; }\n} else if (P.tipo === \"conexao\") {\n  if (!P.online) {\n    novas.offline = s.cond.offline ||\n      { nivel: \"alerta\", texto: \"ESP32 offline (\" + P.motivo + \")\", resolvido: \"ESP32 voltou a se comunicar\" };\n    s.sp = null; s.po = null;   // sem dados não há como contar tempo de porta aberta\n  } else {\n    delete novas.offline;\n    if (P.primeira) eventos.push({ nivel: \"info\", tg: false, texto: \"ESP32 conectado\" });\n  }\n} else { return null; }\n\n// diferenças em relação ao estado anterior\nfor (const k of Object.keys(novas)) {\n  const c = novas[k];\n  if (!s.cond[k]) {\n    c.desde = agora; c.avisadoEm = agora;\n    eventos.push({ nivel: c.nivel, tg: !P.primeira, texto: c.texto });\n  } else {\n    c.desde = s.cond[k].desde; c.avisadoEm = s.cond[k].avisadoEm;\n    if (k !== \"offline\" && (agora - c.avisadoEm) >= cfg.repetirMin * 60000) {\n      c.avisadoEm = agora;\n      eventos.push({ nivel: c.nivel, tg: true, texto: c.texto + \" (continua há \" + dur(agora - c.desde) + \")\" });\n    }\n  }\n}\nfor (const k of Object.keys(s.cond)) {\n  if (!novas[k]) eventos.push({ nivel: \"info\", tg: true, texto: \"Normalizado: \" + (s.cond[k].resolvido || s.cond[k].texto) });\n}\nconst assinatura = (o) => JSON.stringify(Object.keys(o).sort());\nconst mudou = assinatura(novas) !== assinatura(s.cond);\ns.cond = novas;\ntodos[id] = s;\nflow.set(\"regras\", todos);\n\nconst paraPainel = eventos.map(e => ({ payload: { tipo: \"evento\", device: id, ts: agora, nivel: e.nivel, texto: e.texto } }));\nif (mudou) {\n  paraPainel.push({ payload: { tipo: \"alertas\", device: id,\n    ativos: Object.keys(novas).map(k => ({ chave: k, nivel: novas[k].nivel, texto: novas[k].texto, desde: novas[k].desde })) } });\n}\nconst paraTelegram = eventos.filter(e => e.tg).map(e => ({ payload: { device: id, room: P.room, nivel: e.nivel, texto: e.texto } }));\nreturn [paraPainel.length ? paraPainel : null, paraTelegram.length ? paraTelegram : null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 580,
+    "wires": [
+      [
+        "fn_estado"
+      ],
+      [
+        "fn_telegram"
+      ]
+    ]
+  },
+  {
+    "id": "cm_5",
+    "type": "comment",
+    "z": "tab_casa",
+    "name": "5) Estado do painel (um objeto único por dispositivo; DASHBOARD_DEVICE_ID escolhe qual exibir)",
+    "info": "",
+    "x": 640,
+    "y": 440,
+    "wires": []
+  },
+  {
+    "id": "fn_estado",
+    "type": "function",
+    "z": "tab_casa",
+    "name": "Atualizar estado do painel",
+    "func": "const P = msg.payload || {};\nconst id = P.device;\nif (!id) return null;\n// Com vários dispositivos o painel mostra um só: o definido em DASHBOARD_DEVICE_ID\n// ou, se vazio, o primeiro que enviar dados (fixado até reiniciar o Node-RED).\nconst alvo = env.get(\"DASHBOARD_DEVICE_ID\") || flow.get(\"painelDevice\");\nif (!alvo) { flow.set(\"painelDevice\", id); }\nelse if (alvo !== id) { return null; }\n\nconst todos = flow.get(\"painel\") || {};\nconst e = todos[id] || { device: id, room: P.room || \"\", tel: null, con: null, alertas: [], eventos: [] };\nswitch (P.tipo) {\n  case \"telemetria\": {\n    const ant = e.tel;\n    const t = Object.assign({}, P);\n    t.portaDesde = (ant && ant.porta === P.porta && ant.portaDesde) ? ant.portaDesde : P.ts;\n    t.presencaDesde = (ant && ant.presenca === P.presenca && ant.presencaDesde) ? ant.presencaDesde : P.ts;\n    e.tel = t; if (P.room) e.room = P.room;\n    break;\n  }\n  case \"conexao\": e.con = { online: P.online, motivo: P.motivo, ts: P.ts }; break;\n  case \"alertas\": e.alertas = P.ativos; break;\n  case \"evento\":\n    e.eventos.unshift({ ts: P.ts, nivel: P.nivel, texto: P.texto });\n    e.eventos = e.eventos.slice(0, 30);\n    break;\n  default: return null;\n}\ntodos[id] = e;\nflow.set(\"painel\", todos);\nconst tm = Number(env.get(\"ALERT_TEMP_MAX\"));\nreturn { payload: Object.assign({}, e, { agora: Date.now(), limites: { tempMax: isFinite(tm) && env.get(\"ALERT_TEMP_MAX\") !== \"\" ? tm : 30 } }) };",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 660,
+    "y": 480,
+    "wires": [
+      [
+        "ui_painel"
+      ]
+    ]
+  },
+  {
+    "id": "ui_painel",
+    "type": "ui_template",
+    "z": "tab_casa",
+    "group": "ui_grp_painel",
+    "name": "Painel",
+    "order": 1,
+    "width": 0,
+    "height": 11,
+    "format": "<style>\n.ci{width:100%}\n.ci-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}\n.ci-title{font-size:1.15em;font-weight:600}\n.ci-sub{font-size:.75em;opacity:.7}\n.ci-chips{display:flex;gap:6px;flex-wrap:wrap}\n.ci-chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.85em;font-weight:600;color:#fff}\n.ci-ok{background:#2e9e5b}.ci-warn{background:#c98a00}.ci-bad{background:#d64545}.ci-off{background:#6b7280}\n.ci-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}\n.ci-tile{border-radius:10px;padding:10px 12px;background:rgba(128,128,128,.13);border-left:5px solid #2e9e5b}\n.ci-tile.warn{border-left-color:#c98a00}.ci-tile.bad{border-left-color:#d64545}.ci-tile.off{border-left-color:#6b7280;opacity:.6}\n.ci-lbl{font-size:.8em;opacity:.75}.ci-val{font-size:1.6em;font-weight:700;line-height:1.2}\n.ci-al{margin-top:10px;max-height:104px;overflow:auto}\n.ci-al div{padding:5px 8px;border-radius:6px;margin-bottom:4px;font-size:.9em;color:#fff}\n.ci-ev{margin-top:10px;font-size:.82em;max-height:130px;overflow:auto}\n.ci-ev div{padding:2px 0;border-bottom:1px solid rgba(128,128,128,.2)}\n.ci-ev b{display:inline-block;min-width:62px;opacity:.7;font-weight:600}\n</style>\n<div class=\"ci\" id=\"ci-painel\">\n  <div ng-if=\"!msg.payload.tel && !msg.payload.con\" class=\"ci-sub\">Aguardando dados do ESP32…</div>\n  <div ng-if=\"msg.payload.tel || msg.payload.con\">\n    <div class=\"ci-head\">\n      <div>\n        <div class=\"ci-title\">{{msg.payload.room || 'Casa'}}</div>\n        <div class=\"ci-sub\">dispositivo {{msg.payload.device}}</div>\n      </div>\n      <div class=\"ci-chips\">\n        <span class=\"ci-chip\" ng-class=\"geral().cls\">{{geral().txt}}</span>\n        <span class=\"ci-chip\" ng-class=\"online() === true ? 'ci-ok' : (online() === false ? 'ci-bad' : 'ci-off')\">\n          {{online() === true ? 'ESP32 conectado' : (online() === false ? 'ESP32 desconectado' : 'Aguardando')}}\n        </span>\n        <span class=\"ci-chip ci-off\" ng-if=\"msg.payload.tel\">visto há {{dur(idade())}}</span>\n      </div>\n    </div>\n    <div class=\"ci-grid\">\n      <div class=\"ci-tile\" ng-class=\"cls('temp')\">\n        <div class=\"ci-lbl\">Temperatura</div>\n        <div class=\"ci-val\">{{msg.payload.tel.temp !== null ? (msg.payload.tel.temp | number:1) : '—'}} °C</div>\n        <div class=\"ci-sub\">limite {{msg.payload.limites.tempMax}} °C</div>\n      </div>\n      <div class=\"ci-tile\" ng-class=\"cls('umid')\">\n        <div class=\"ci-lbl\">Umidade</div>\n        <div class=\"ci-val\">{{msg.payload.tel.umid !== null ? (msg.payload.tel.umid | number:0) : '—'}} %</div>\n      </div>\n      <div class=\"ci-tile\" ng-class=\"cls('luz')\">\n        <div class=\"ci-lbl\">Luminosidade</div>\n        <div class=\"ci-val\">{{msg.payload.tel.luz !== null ? msg.payload.tel.luz : '—'}} %</div>\n        <div class=\"ci-sub\">{{luzTxt(msg.payload.tel.luz)}}</div>\n      </div>\n      <div class=\"ci-tile\" ng-class=\"cls('presenca')\">\n        <div class=\"ci-lbl\">Presença</div>\n        <div class=\"ci-val\">{{msg.payload.tel.presenca === 1 ? 'Detectada' : (msg.payload.tel.presenca === 0 ? 'Ausente' : '—')}}</div>\n        <div class=\"ci-sub\">há {{dur(desde(msg.payload.tel.presencaDesde))}}</div>\n      </div>\n      <div class=\"ci-tile\" ng-class=\"cls('porta')\">\n        <div class=\"ci-lbl\">Porta</div>\n        <div class=\"ci-val\">{{msg.payload.tel.porta === 1 ? 'Aberta' : (msg.payload.tel.porta === 0 ? 'Fechada' : '—')}}</div>\n        <div class=\"ci-sub\">há {{dur(desde(msg.payload.tel.portaDesde))}}</div>\n      </div>\n    </div>\n    <div class=\"ci-al\" ng-if=\"msg.payload.alertas.length\">\n      <div ng-repeat=\"a in msg.payload.alertas\" ng-class=\"a.nivel === 'alerta' ? 'ci-bad' : 'ci-warn'\">\n        {{a.nivel === 'alerta' ? '🚨' : '⚠️'}} {{a.texto}} <small>(desde {{a.desde | date:'HH:mm:ss'}})</small>\n      </div>\n    </div>\n    <div class=\"ci-ev\" ng-if=\"msg.payload.eventos.length\">\n      <div ng-repeat=\"ev in msg.payload.eventos\"><b>{{ev.ts | date:'HH:mm:ss'}}</b> {{ev.texto}}</div>\n    </div>\n  </div>\n</div>\n<script>\n(function (scope) {\n  scope.agora = Date.now();\n  scope.recebidoEm = Date.now();\n  var timer = setInterval(function () { scope.agora = Date.now(); scope.$applyAsync(); }, 1000);\n  scope.$on('$destroy', function () { clearInterval(timer); });\n  scope.$watch('msg', function () { scope.recebidoEm = Date.now(); });\n\n  // relógio do servidor + tempo decorrido no navegador (não depende do relógio do navegador estar certo)\n  function srvAgora() { var p = scope.msg && scope.msg.payload; return p ? p.agora + (scope.agora - scope.recebidoEm) : 0; }\n  scope.desde = function (ts) { return ts ? Math.max(0, srvAgora() - ts) : null; };\n  scope.idade = function () { var t = scope.msg.payload.tel; return t ? scope.desde(t.ts) : null; };\n  scope.dur = function (ms) {\n    if (ms === null || ms === undefined) return '—';\n    var s = Math.floor(ms / 1000);\n    if (s < 60) return s + ' s';\n    if (s < 3600) return Math.floor(s / 60) + ' min';\n    return Math.floor(s / 3600) + ' h ' + Math.floor((s % 3600) / 60) + ' min';\n  };\n  scope.online = function () { var c = scope.msg.payload.con; return c ? c.online : null; };\n  scope.tem = function (k) { return (scope.msg.payload.alertas || []).some(function (a) { return a.chave === k; }); };\n  scope.geral = function () {\n    var al = scope.msg.payload.alertas || [];\n    if (scope.tem('offline')) return { cls: 'ci-off', txt: 'Sem comunicação' };\n    if (al.some(function (a) { return a.nivel === 'alerta'; })) return { cls: 'ci-bad', txt: 'Alerta' };\n    if (al.length) return { cls: 'ci-warn', txt: 'Atenção' };\n    return { cls: 'ci-ok', txt: 'Normal' };\n  };\n  scope.cls = function (campo) {\n    var t = scope.msg.payload.tel;\n    if (!t || t[campo] === null || t[campo] === undefined || scope.tem('offline')) return 'off';\n    if (campo === 'temp') return scope.tem('temp_alta') ? 'bad' : (scope.tem('sensor_dht') ? 'warn' : '');\n    if (campo === 'umid') return scope.tem('sensor_dht') ? 'warn' : '';\n    if (campo === 'porta') return scope.tem('porta_sem_presenca') ? 'bad' : (scope.tem('porta_aberta_longa') || t.porta === 1 ? 'warn' : '');\n    return '';\n  };\n  scope.luzTxt = function (l) { return (l === null || l === undefined) ? '' : (l < 20 ? 'escuro' : (l < 60 ? 'penumbra' : 'claro')); };\n})(scope);\n</script>",
+    "storeOutMessages": true,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 900,
+    "y": 480,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "cm_6",
+    "type": "comment",
+    "z": "tab_casa",
+    "name": "6) Planta, medidores e gráficos (filtrados por DASHBOARD_DEVICE_ID)",
+    "info": "",
+    "x": 640,
+    "y": 100,
+    "wires": []
+  },
+  {
+    "id": "fn_filtro",
+    "type": "function",
+    "z": "tab_casa",
+    "name": "Filtro do painel",
+    "func": "const alvo = env.get(\"DASHBOARD_DEVICE_ID\") || flow.get(\"painelDevice\");\nif (alvo && msg.payload.device !== alvo) return null;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 640,
+    "y": 160,
+    "wires": [
+      [
+        "ui_planta",
+        "fn_widgets"
+      ]
+    ]
+  },
+  {
+    "id": "ui_planta",
+    "type": "ui_template",
+    "z": "tab_casa",
+    "group": "ui_grp_planta",
+    "name": "Planta",
+    "order": 1,
+    "width": 0,
+    "height": 0,
+    "format": "<svg viewBox=\"0 0 420 240\" style=\"width:100%\" fill=\"#0E1A3A\">\n  <rect x=\"20\" y=\"20\" width=\"320\" height=\"200\" fill=\"#E8EEF7\"\n    ng-attr-fill=\"{{msg.payload.temp >= 28 ? '#F9CFA3' : '#BBD6F4'}}\"/>\n  <path d=\"M340 90 V20 H20 V220 H340 V150\" fill=\"none\" stroke=\"#0E1A3A\" stroke-width=\"5\"/>\n  <line x1=\"340\" y1=\"90\" x2=\"340\" y2=\"150\" stroke=\"#0B2DD9\" stroke-width=\"5\"\n    ng-attr-x2=\"{{msg.payload.porta == 1 ? 400 : 340}}\"\n    ng-attr-y2=\"{{msg.payload.porta == 1 ? 90 : 150}}\"/>\n  <circle cx=\"80\" cy=\"66\" r=\"24\" fill=\"#F5C518\" stroke=\"#0E1A3A\" stroke-width=\"2\"\n    ng-attr-fill-opacity=\"{{0.1 + msg.payload.luz / 125}}\"/>\n  <g ng-attr-opacity=\"{{msg.payload.presenca == 1 ? 1 : 0.12}}\">\n    <circle cx=\"250\" cy=\"54\" r=\"11\"/>\n    <rect x=\"236\" y=\"68\" width=\"28\" height=\"36\" rx=\"12\"/>\n  </g>\n  <text x=\"250\" y=\"124\" font-size=\"12\" text-anchor=\"middle\">Presença</text>\n  <text x=\"40\" y=\"154\" font-size=\"14\">Temperatura {{msg.payload.temp !== null ? (msg.payload.temp | number:1) : '—'}} °C</text>\n  <text x=\"40\" y=\"177\" font-size=\"14\">Umidade {{msg.payload.umid !== null ? (msg.payload.umid | number:0) : '—'}} %</text>\n  <text x=\"40\" y=\"200\" font-size=\"14\">Luz {{msg.payload.luz !== null ? msg.payload.luz : '—'}} %</text>\n  <text x=\"350\" y=\"172\" font-size=\"12\">Porta</text>\n  <text x=\"350\" y=\"188\" font-size=\"12\">{{msg.payload.porta == 1 ? 'aberta' : 'fechada'}}</text>\n</svg>",
+    "storeOutMessages": true,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 880,
+    "y": 140,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "fn_widgets",
+    "type": "function",
+    "z": "tab_casa",
+    "name": "Separar campos",
+    "func": "// Valores nulos (sensor sem leitura) não são enviados a medidores e gráficos.\nconst d = msg.payload;\nconst t = (d.temp !== null) ? { topic: \"Temperatura (°C)\", payload: d.temp } : null;\nconst u = (d.umid !== null) ? { topic: \"Umidade (%)\", payload: d.umid } : null;\nconst l = (d.luz !== null)  ? { topic: \"Luz (%)\", payload: d.luz } : null;\nreturn [t, u, l, t ? { topic: \"Temperatura (°C)\", payload: d.temp } : null, u ? { topic: \"Umidade (%)\", payload: d.umid } : null];",
+    "outputs": 5,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 880,
+    "y": 200,
+    "wires": [
+      [
+        "g_temp"
+      ],
+      [
+        "g_umid"
+      ],
+      [
+        "g_luz"
+      ],
+      [
+        "c_temp"
+      ],
+      [
+        "c_umid"
+      ]
+    ]
+  },
+  {
+    "id": "g_temp",
+    "type": "ui_gauge",
+    "z": "tab_casa",
+    "name": "",
+    "group": "ui_grp_med",
+    "order": 1,
+    "width": 2,
+    "height": 0,
+    "gtype": "gage",
+    "title": "Temperatura",
+    "label": "°C",
+    "format": "{{value | number:1}}",
+    "min": 0,
+    "max": "50",
+    "colors": [
+      "#00b500",
+      "#e6e600",
+      "#ca3838"
+    ],
+    "seg1": "25",
+    "seg2": "30",
+    "diff": false,
+    "className": "",
+    "x": 1130,
+    "y": 200,
+    "wires": []
+  },
+  {
+    "id": "g_umid",
+    "type": "ui_gauge",
+    "z": "tab_casa",
+    "name": "",
+    "group": "ui_grp_med",
+    "order": 2,
+    "width": 2,
+    "height": 0,
+    "gtype": "gage",
+    "title": "Umidade",
+    "label": "%",
+    "format": "{{value | number:0}}",
+    "min": 0,
+    "max": "100",
+    "colors": [
+      "#00b500",
+      "#e6e600",
+      "#ca3838"
+    ],
+    "seg1": "",
+    "seg2": "",
+    "diff": false,
+    "className": "",
+    "x": 1130,
+    "y": 240,
+    "wires": []
+  },
+  {
+    "id": "g_luz",
+    "type": "ui_gauge",
+    "z": "tab_casa",
+    "name": "",
+    "group": "ui_grp_med",
+    "order": 3,
+    "width": 2,
+    "height": 0,
+    "gtype": "gage",
+    "title": "Luminosidade",
+    "label": "%",
+    "format": "{{value}}",
+    "min": 0,
+    "max": "100",
+    "colors": [
+      "#6c757d",
+      "#e6e600",
+      "#f5c518"
+    ],
+    "seg1": "20",
+    "seg2": "60",
+    "diff": false,
+    "className": "",
+    "x": 1130,
+    "y": 280,
+    "wires": []
+  },
+  {
+    "id": "c_temp",
+    "type": "ui_chart",
+    "z": "tab_casa",
+    "name": "",
+    "group": "ui_grp_hist",
+    "order": 1,
+    "width": 6,
+    "height": 0,
+    "label": "Temperatura (°C) — última hora",
+    "chartType": "line",
+    "legend": "false",
+    "xformat": "HH:mm:ss",
+    "interpolate": "linear",
+    "nodata": "sem dados",
+    "dot": false,
+    "ymin": "",
+    "ymax": "",
+    "removeOlder": "1",
+    "removeOlderPoints": "1800",
+    "removeOlderUnit": "3600",
+    "cutout": 0,
+    "useOneColor": false,
+    "useUTC": false,
+    "colors": [
+      "#1f77b4",
+      "#aec7e8",
+      "#ff7f0e",
+      "#2ca02c",
+      "#98df8a",
+      "#d62728",
+      "#ff9896",
+      "#9467bd",
+      "#c5b0d5"
+    ],
+    "outputs": 1,
+    "useDifferentColor": false,
+    "className": "",
+    "x": 1130,
+    "y": 330,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "c_umid",
+    "type": "ui_chart",
+    "z": "tab_casa",
+    "name": "",
+    "group": "ui_grp_hist",
+    "order": 2,
+    "width": 6,
+    "height": 0,
+    "label": "Umidade (%) — última hora",
+    "chartType": "line",
+    "legend": "false",
+    "xformat": "HH:mm:ss",
+    "interpolate": "linear",
+    "nodata": "sem dados",
+    "dot": false,
+    "ymin": "0",
+    "ymax": "100",
+    "removeOlder": "1",
+    "removeOlderPoints": "1800",
+    "removeOlderUnit": "3600",
+    "cutout": 0,
+    "useOneColor": false,
+    "useUTC": false,
+    "colors": [
+      "#1f77b4",
+      "#aec7e8",
+      "#ff7f0e",
+      "#2ca02c",
+      "#98df8a",
+      "#d62728",
+      "#ff9896",
+      "#9467bd",
+      "#c5b0d5"
+    ],
+    "outputs": 1,
+    "useDifferentColor": false,
+    "className": "",
+    "x": 1130,
+    "y": 370,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "cm_7",
+    "type": "comment",
+    "z": "tab_casa",
+    "name": "7) Telegram — defina TELEGRAM_BOT_TOKEN e TELEGRAM_CHAT_ID (veja docs/configuracao.md)",
+    "info": "",
+    "x": 640,
+    "y": 540,
+    "wires": []
+  },
+  {
+    "id": "fn_telegram",
+    "type": "function",
+    "z": "tab_casa",
+    "name": "Formatar e limitar",
+    "func": "const num = (k, d) => { const r = env.get(k); const v = Number(r);\n  return (r === undefined || r === null || r === \"\" || !isFinite(v)) ? d : v; };\nconst P = msg.payload;\nconst chat = env.get(\"TELEGRAM_CHAT_ID\");\nif (!chat) {\n  if (!flow.get(\"semChat\")) { flow.set(\"semChat\", true);\n    node.warn(\"TELEGRAM_CHAT_ID não definido: alertas aparecem só no dashboard.\"); }\n  return null;\n}\n// Proteção contra enxurrada: no máximo N mensagens por janela de 60 s (as demais são descartadas, com aviso).\n// Não espaça mensagens: alertas simultâneos são todos enviados enquanto abaixo do teto.\nconst MAX = num(\"TELEGRAM_MAX_PER_MIN\", 20);\nconst agora = Date.now();\nconst hist = (flow.get(\"tgHist\") || []).filter(t => agora - t < 60000);\nif (hist.length >= MAX) { node.warn(\"Limite de \" + MAX + \" mensagens/min do Telegram atingido; descartada: \" + P.texto); return null; }\nhist.push(agora); flow.set(\"tgHist\", hist);\nconst chatId = /^-?\\d+$/.test(String(chat)) ? Number(chat) : String(chat);\nconst icone = P.nivel === \"alerta\" ? \"🚨\" : (P.nivel === \"atencao\" ? \"⚠️\" : \"✅\");\nreturn { payload: { chatId, type: \"message\", content: icone + \" [\" + (P.room || \"?\") + \"/\" + P.device + \"] \" + P.texto } };",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 660,
+    "y": 580,
+    "wires": [
+      [
+        "tg_send"
+      ]
+    ]
+  },
+  {
+    "id": "tg_send",
+    "type": "telegram sender",
+    "z": "tab_casa",
+    "name": "Enviar alerta",
+    "bot": "cfg_telegram",
+    "haserroroutput": false,
+    "outputs": 1,
+    "x": 900,
+    "y": 580,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "cm_aux",
+    "type": "comment",
+    "z": "tab_casa",
+    "name": "Auxiliar (desligado): descobrir o chat id — veja docs/configuracao.md",
+    "info": "Para usar: ligue estes 2 nós, mude o Update Mode do bot para Polling, faça Deploy, escreva ao bot e leia o chatId no debug.",
+    "x": 640,
+    "y": 640,
+    "wires": []
+  },
+  {
+    "id": "tg_rcv",
+    "type": "telegram receiver",
+    "z": "tab_casa",
+    "name": "",
+    "bot": "cfg_telegram",
+    "saveDataDir": "",
+    "filterCommands": false,
+    "x": 660,
+    "y": 680,
+    "wires": [
+      [
+        "dbg_chat"
+      ],
+      []
+    ],
+    "d": true
+  },
+  {
+    "id": "dbg_chat",
+    "type": "debug",
+    "z": "tab_casa",
+    "name": "chatId",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload.chatId",
+    "targetType": "msg",
+    "statusVal": "",
+    "statusType": "auto",
+    "x": 860,
+    "y": 680,
+    "wires": [],
+    "d": true
+  }
+]

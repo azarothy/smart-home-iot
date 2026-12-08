@@ -1,0 +1,15 @@
+{
+  "name": "casa-inteligente",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Casa Inteligente: ESP32 + MQTT + Node-RED (dashboard e alertas no Telegram)",
+  "license": "MIT",
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "start": "node scripts/start.js",
+    "validate": "python3 scripts/validate_project.py",
+    "test:firmware": "bash tests/firmware/run.sh",
+    "test:integration": "bash tests/node-red/run_integration.sh"
+  },
+  "engines": { "node": ">=18" }
+}

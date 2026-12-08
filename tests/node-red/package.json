@@ -1,0 +1,12 @@
+{
+  "name": "casa-inteligente-testes",
+  "private": true,
+  "description": "Dependências SOMENTE para os testes de integração do fluxo Node-RED",
+  "dependencies": {
+    "aedes": "0.51.3",
+    "mqtt": "^5.10.0",
+    "node-red": "^4.1.0",
+    "node-red-contrib-telegrambot": "^19.0.0",
+    "node-red-dashboard": "^3.6.6"
+  }
+}

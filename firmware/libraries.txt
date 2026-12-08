@@ -1,0 +1,8 @@
+# Wokwi Library List
+# See https://docs.wokwi.com/guides/libraries
+# Versões de referência (lidas nos repositórios em 28/11/2026):
+#   PubSubClient 2.8 | DHT sensor library 1.4.7 | Adafruit Unified Sensor 1.1.15
+
+PubSubClient
+Adafruit Unified Sensor
+DHT sensor library
